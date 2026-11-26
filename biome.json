@@ -1,0 +1,93 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "ignoreUnknown": false,
+    "includes": ["**", "!pnpm-lock.yaml", "!**/*.md"]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "suspicious": {
+        "noExplicitAny": "error"
+      }
+    }
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single"
+    }
+  },
+  "assist": {
+    "enabled": true,
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["packages/game-engine/src/**/*.ts", "!packages/game-engine/src/tests/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noNodejsModules": "error"
+          },
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "express": "packages/game-engine debe permanecer libre de Express (AGENTS.md).",
+                  "socket.io": "packages/game-engine debe permanecer libre de Socket.IO (AGENTS.md).",
+                  "prisma": "packages/game-engine debe permanecer libre de Prisma (AGENTS.md).",
+                  "@prisma/client": "packages/game-engine debe permanecer libre de Prisma (AGENTS.md).",
+                  "redis": "packages/game-engine debe permanecer libre de Redis (AGENTS.md).",
+                  "ioredis": "packages/game-engine debe permanecer libre de Redis (AGENTS.md).",
+                  "axios": "packages/game-engine no debe realizar I/O de red (AGENTS.md).",
+                  "node-fetch": "packages/game-engine no debe realizar I/O de red (AGENTS.md)."
+                },
+                "patterns": [
+                  {
+                    "group": ["node:*"],
+                    "message": "packages/game-engine debe ser puro y sin dependencias de Node.js (AGENTS.md)."
+                  }
+                ]
+              }
+            },
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "Date": "El motor no puede depender del reloj del sistema (AGENTS.md).",
+                  "process": "El motor no puede acceder a process (AGENTS.md).",
+                  "Buffer": "El motor no puede depender de globals de Node.js (AGENTS.md).",
+                  "setTimeout": "El motor no puede usar temporizadores (AGENTS.md).",
+                  "setInterval": "El motor no puede usar temporizadores (AGENTS.md).",
+                  "setImmediate": "El motor no puede usar temporizadores (AGENTS.md).",
+                  "fetch": "El motor no puede realizar peticiones de red (AGENTS.md).",
+                  "crypto": "La aleatoriedad criptográfica debe inyectarse desde el servidor (AGENTS.md).",
+                  "performance": "El motor no puede depender del reloj del sistema (AGENTS.md).",
+                  "window": "El motor es independiente del navegador (AGENTS.md).",
+                  "document": "El motor es independiente del navegador (AGENTS.md)."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
