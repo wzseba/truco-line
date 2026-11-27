@@ -1,16 +1,16 @@
 # TASKS-001 — Backlog del motor de Truco
 
-**Estado:** `T000` y `T001` completadas; `T002+` pendientes de autorización. Las casillas marcadas corresponden únicamente a trabajo verificado.
+**Estado:** `T000`, `T001`, `T002` y `T003` completadas; `T004+` pendientes de autorización. Las casillas marcadas corresponden únicamente a trabajo verificado.
 
 ## Definición de reglas y preparación
 
 - [x] **T000 (P0):** validar definitivamente DR-01 a DR-06 en `docs/domain-rules.md` y alinear contratos y criterios de aceptación de `SPEC-001` antes de implementar lógica del motor. **Verificación:** DR-01 a DR-06 confirmadas formalmente (incluyendo prioridad de Envido en primera baza con re-subida tras primera carta y 60 s iniciales + límites acumulados en DR-05) y criterios AC-001 a AC-011 coherentes.
 - [x] **T001 (P0):** inicializar Git + `.gitignore`, `pnpm workspaces`, `packages/game-engine`, TypeScript estricto (`tsc --noEmit`), Vitest, Biome (linter y formatter), scripts `test`, `lint`, `typecheck` y reglas de independencia y pureza del motor. **Verificación:** dependencias instaladas, `pnpm lint`, `pnpm typecheck`, `pnpm test` y resolución de workspace en verde (`packages/game-engine/src/tests/setup-and-purity.test.ts`).
-- [ ] **T002 (P0):** modelar cartas, `GameState` (`readonly`, JSON-serializable, `cardTurnUserId` separado de `pendingChallenge.responderUserId`), comandos, `CommandResult`, eventos, `PlayerGameView` y errores tipados. **Verificación:** sin `any` en contrato público; test de tipos y serializabilidad.
+- [x] **T002 (P0):** modelar cartas, `GameState` (`readonly`, JSON-serializable, `cardTurnUserId` separado de `pendingChallenge.responderUserId`), comandos, `CommandResult`, eventos, `PlayerGameView` y errores tipados. **Verificación:** sin `any` en contrato público; test de tipos y serializabilidad (`packages/game-engine/src/tests/contracts-and-types.test.ts`, `pnpm test`, `pnpm typecheck`, `pnpm lint`).
 
 ## Cartas y bazas
 
-- [ ] **T003 (P0):** crear baraja española de 40 cartas únicas (`createDeck`) y validador de mazo. **Prueba:** 4 palos × 10 rangos; IDs únicos; rechazo de duplicados o tamaño inválido con `INVALID_DECK`.
+- [x] **T003 (P0):** crear baraja española de 40 cartas únicas (`createDeck`) y validador de mazo. **Prueba:** 4 palos × 10 rangos; IDs únicos; rechazo de duplicados o tamaño inválido con `INVALID_DECK` (`packages/game-engine/src/tests/deck.test.ts`, `pnpm test`, `pnpm typecheck`, `pnpm lint`).
 - [ ] **T004 (P0):** implementar `compareCard` (`1` = `a` vence a `b`, `-1` = `b` vence a `a`, `0` = parda). **Prueba:** 14 niveles de fuerza y todos los empates equivalentes.
 - [ ] **T005 (P0):** implementar `createGame` y reparto determinista desde mazo inyectado sin persistir las 34 cartas sobrantes. **Prueba:** 3 cartas por jugador, ninguna duplicada, no mutar entrada.
 - [ ] **T006 (P0):** implementar turno de carta (`cardTurnUserId`), `PLAY_CARD` y rechazo de carta ajena/repetida/fuera de turno. **Prueba:** invariantes de cartas antes y después; `INVALID_CARD` / `NOT_YOUR_TURN`.
