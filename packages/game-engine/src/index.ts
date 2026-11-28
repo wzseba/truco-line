@@ -10,6 +10,10 @@ export {
   validateDeck,
 } from './cards/deck.js';
 export {
+  type CardComparisonResult,
+  compareCard,
+} from './cards/ranking.js';
+export {
   CARD_RANKS,
   type Card,
   type CardRank,
