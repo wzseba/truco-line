@@ -29,6 +29,7 @@ export type {
   PublicTrickView,
   Seat,
 } from './projection/player-view.js';
+export { createGame } from './rules/deal.js';
 export type { GameCommand, LegalCommand } from './state/commands.js';
 export {
   createDomainError,
