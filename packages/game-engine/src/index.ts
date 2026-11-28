@@ -62,3 +62,4 @@ export {
   type UserId,
 } from './state/game-state.js';
 export type { CommandResult, CreateGameResult } from './state/results.js';
+export { applyCommand } from './state/transitions.js';
