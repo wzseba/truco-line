@@ -9,6 +9,7 @@ export {
   type DeckValidationResult,
   validateDeck,
 } from './cards/deck.js';
+export { calculateEnvido } from './cards/envido-value.js';
 export {
   type CardComparisonResult,
   compareCard,

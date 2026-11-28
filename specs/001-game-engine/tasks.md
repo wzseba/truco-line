@@ -1,6 +1,6 @@
 # TASKS-001 — Backlog del motor de Truco
 
-**Estado:** `T000`–`T004` completadas; `T005+` pendientes de autorización. Las casillas marcadas corresponden únicamente a trabajo verificado.
+**Estado:** `T000`–`T004` y `T008` completadas; `T005+` pendientes de autorización. Las casillas marcadas corresponden únicamente a trabajo verificado.
 
 ## Definición de reglas y preparación
 
@@ -18,7 +18,7 @@
 
 ## Cantos, abandono y finalización
 
-- [ ] **T008 (P0):** implementar cálculo de tantos del Envido (`calculateEnvido`). **Prueba:** valores 0, 7, 20, 33 y tres cartas del mismo palo sin flor.
+- [x] **T008 (P0):** implementar cálculo de tantos del Envido (`calculateEnvido`). **Prueba:** valores 0, 7, 20, 33 y tres cartas del mismo palo sin flor (`packages/game-engine/src/tests/envido.test.ts`, `pnpm test`, `pnpm typecheck`, `pnpm lint`).
 - [ ] **T009 (P0):** implementar estados, ventanas y escaladas de Envido según DR-01 y DR-02 (incluyendo re-subida del mano tras 1.ª carta jugada y Falta Envido). **Prueba:** todas las filas de la tabla de aceptados/rechazados y empate favorable a mano.
 - [ ] **T010 (P0):** implementar Truco/Retruco/Vale cuatro y propiedad de «el quiero» (`trucoRaiseOwnerUserId`). **Prueba:** escaladas en turno y en respuesta directa, rechazos 1/2/3, cierre con 2/3/4, rechazo de auto-subida.
 - [ ] **T011 (P0):** implementar suspensión/reanudación por «Envido está primero» según DR-01 y DR-03. **Prueba:** Truco pendiente → Envido → respuesta → retoma Truco (o corta en 15 si Envido define la partida).
