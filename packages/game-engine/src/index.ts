@@ -61,5 +61,6 @@ export {
   type TrucoLevel,
   type UserId,
 } from './state/game-state.js';
+export { getLegalCommands } from './state/legal-commands.js';
 export type { CommandResult, CreateGameResult } from './state/results.js';
 export { applyCommand, forfeitMatch } from './state/transitions.js';

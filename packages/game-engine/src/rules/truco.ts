@@ -1,6 +1,6 @@
 import { createDomainError } from '../state/errors.js';
 import type { DomainEvent } from '../state/events.js';
-import type { GameState, UserId } from '../state/game-state.js';
+import type { GameState, HandState, UserId } from '../state/game-state.js';
 import type { CommandResult } from '../state/results.js';
 import { finishHandWithAward } from './scoring.js';
 import { getOpponentUserId } from './tricks.js';
@@ -12,6 +12,39 @@ const COMMAND_TO_LEVEL: Readonly<Record<TrucoCallCommandType, 2 | 3 | 4>> = {
   CALL_RETRUCO: 3,
   CALL_VALE_CUATRO: 4,
 };
+
+const LEVEL_TO_COMMAND: Readonly<Record<2 | 3 | 4, TrucoCallCommandType>> = {
+  2: 'CALL_TRUCO',
+  3: 'CALL_RETRUCO',
+  4: 'CALL_VALE_CUATRO',
+};
+
+/** Retorna el comando de Truco habilitado para `actorUserId` en `AWAITING_ACTION`, si existe. */
+export function getAvailableTrucoCommandInAwaiting(
+  hand: HandState,
+  actorUserId: UserId,
+): TrucoCallCommandType | undefined {
+  if (hand.phase !== 'AWAITING_ACTION' || hand.cardTurnUserId !== actorUserId) {
+    return undefined;
+  }
+  if (hand.trucoLevel >= 4) {
+    return undefined;
+  }
+  if (hand.trucoLevel > 1 && hand.trucoRaiseOwnerUserId !== actorUserId) {
+    return undefined;
+  }
+  return LEVEL_TO_COMMAND[(hand.trucoLevel + 1) as 2 | 3 | 4];
+}
+
+/** Retorna la subida directa de Truco disponible frente a `proposedLevel`, si existe. */
+export function getAvailableTrucoEscalationCommand(
+  proposedLevel: 2 | 3 | 4,
+): TrucoCallCommandType | undefined {
+  if (proposedLevel >= 4) {
+    return undefined;
+  }
+  return LEVEL_TO_COMMAND[(proposedLevel + 1) as 3 | 4];
+}
 
 /**
  * Ejecuta `CALL_TRUCO`, `CALL_RETRUCO` o `CALL_VALE_CUATRO`:

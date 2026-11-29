@@ -87,6 +87,23 @@ function commandTypeToStep(commandType: EnvidoCallCommandType): EnvidoStep {
   }
 }
 
+/** Convierte un escalón de Envido al comando correspondiente. */
+export function envidoStepToCommandType(step: EnvidoStep): EnvidoCallCommandType {
+  switch (step) {
+    case 'ENVIDO':
+      return 'CALL_ENVIDO';
+    case 'REAL_ENVIDO':
+      return 'CALL_REAL_ENVIDO';
+    case 'FALTA_ENVIDO':
+      return 'CALL_FALTA_ENVIDO';
+  }
+}
+
+/** Indica si `actorUserId` cumple la ventana DR-01 para iniciar Envido en la mano actual. */
+export function canInitiateEnvido(hand: HandState, actorUserId: UserId): boolean {
+  return !hand.envidoResolved && isInFirstTrick(hand) && !hasPlayedFirstCard(hand, actorUserId);
+}
+
 function sequenceKey(sequence: readonly EnvidoStep[]): string {
   return sequence.join('>');
 }
