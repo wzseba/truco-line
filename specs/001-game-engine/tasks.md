@@ -1,6 +1,6 @@
 # TASKS-001 — Backlog del motor de Truco
 
-**Estado:** `T000`–`T006` y `T008` completadas; `T007+` pendientes de autorización. Las casillas marcadas corresponden únicamente a trabajo verificado.
+**Estado:** `T000`–`T008` completadas; `T009+` pendientes de autorización. Las casillas marcadas corresponden únicamente a trabajo verificado.
 
 ## Definición de reglas y preparación
 
@@ -14,7 +14,7 @@
 - [x] **T004 (P0):** implementar `compareCard` (`1` = `a` vence a `b`, `-1` = `b` vence a `a`, `0` = parda). **Prueba:** 14 niveles de fuerza y todos los empates equivalentes (`packages/game-engine/src/tests/ranking.test.ts`, `pnpm test`, `pnpm typecheck`, `pnpm lint`).
 - [x] **T005 (P0):** implementar `createGame` y reparto determinista desde mazo inyectado sin persistir las 34 cartas sobrantes. **Prueba:** 3 cartas por jugador, ninguna duplicada, no mutar entrada (`packages/game-engine/src/tests/deal.test.ts`, `pnpm test`, `pnpm typecheck`, `pnpm lint`).
 - [x] **T006 (P0):** implementar turno de carta (`cardTurnUserId`), `PLAY_CARD` y rechazo de carta ajena/repetida/fuera de turno. **Prueba:** invariantes de cartas antes y después; `INVALID_CARD` / `NOT_YOUR_TURN` (`packages/game-engine/src/tests/tricks.test.ts`, `pnpm test`, `pnpm typecheck`, `pnpm lint`).
-- [ ] **T007 (P0):** resolver bazas, pardas según DR-06, mano/pie, finalización anticipada y adjudicación de mano. **Prueba:** tabla completa de patrones en `domain-rules.md` (`PPP`, `P-A`, `A-P`, `A-B-P`, `A-B-A`, `A-B-B`, `A-A`, `B-B`).
+- [x] **T007 (P0):** resolver bazas, pardas según DR-06, mano/pie, finalización anticipada y adjudicación de mano. **Prueba:** tabla completa de patrones en `domain-rules.md` (`PPP`, `P-A`, `A-P`, `A-B-P`, `A-B-A`, `A-B-B`, `A-A`, `B-B`) (`packages/game-engine/src/tests/tricks.test.ts`, `pnpm test`, `pnpm typecheck`, `pnpm lint`).
 
 ## Cantos, abandono y finalización
 

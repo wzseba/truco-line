@@ -4,12 +4,14 @@ import { createDomainError } from '../state/errors.js';
 import type { DomainEvent } from '../state/events.js';
 import type {
   GameState,
+  HandState,
   TrickOutcome,
   TrickPlay,
   TrickState,
   UserId,
 } from '../state/game-state.js';
 import type { CommandResult } from '../state/results.js';
+import { finishHandWithAward } from './scoring.js';
 
 /** Obtiene el participante rival en una partida 1 vs. 1. */
 export function getOpponentUserId(participants: readonly [UserId, UserId], userId: UserId): UserId {
@@ -25,6 +27,48 @@ function resolveTrickOutcome(firstPlay: TrickPlay, secondPlay: TrickPlay): Trick
     return { kind: 'WINNER', winnerUserId: secondPlay.actorUserId };
   }
   return { kind: 'PARDA' };
+}
+
+/**
+ * Determina el ganador de la mano según las reglas de bazas y pardas (`docs/domain-rules.md §5`):
+ * - `P-A` / `P-B`: decide la segunda baza (finalización anticipada).
+ * - `PPP`: triple parda favorece a `manoUserId`.
+ * - `A-P` / `B-P` / `A-A` / `B-B`: gana quien ganó la primera (finalización anticipada).
+ * - `A-B-A` / `A-B-B` / `A-B-P`: decide la tercera; si la tercera es parda, gana quien ganó la primera.
+ */
+export function resolveHandWinnerFromTricks(
+  tricks: readonly TrickState[],
+  manoUserId: UserId,
+): UserId | undefined {
+  const firstOutcome = tricks[0]?.outcome;
+  const secondOutcome = tricks[1]?.outcome;
+  if (!firstOutcome || !secondOutcome) {
+    return undefined;
+  }
+
+  if (firstOutcome.kind === 'PARDA') {
+    if (secondOutcome.kind === 'WINNER') {
+      return secondOutcome.winnerUserId;
+    }
+
+    const thirdOutcome = tricks[2]?.outcome;
+    if (!thirdOutcome) {
+      return undefined;
+    }
+
+    return thirdOutcome.kind === 'WINNER' ? thirdOutcome.winnerUserId : manoUserId;
+  }
+
+  if (secondOutcome.kind === 'PARDA' || secondOutcome.winnerUserId === firstOutcome.winnerUserId) {
+    return firstOutcome.winnerUserId;
+  }
+
+  const thirdOutcome = tricks[2]?.outcome;
+  if (!thirdOutcome) {
+    return undefined;
+  }
+
+  return thirdOutcome.kind === 'WINNER' ? thirdOutcome.winnerUserId : firstOutcome.winnerUserId;
 }
 
 function cloneCard(card: Card): Card {
@@ -128,7 +172,7 @@ export function playCard(state: GameState, actorUserId: UserId, cardId: string):
     const nextCardTurnUserId =
       outcome.kind === 'WINNER' ? outcome.winnerUserId : lastTrick.leadUserId;
 
-    const events: readonly DomainEvent[] = [
+    const trickEvents: readonly DomainEvent[] = [
       {
         type: 'CardPlayed',
         handIndex: state.handIndex,
@@ -144,18 +188,39 @@ export function playCard(state: GameState, actorUserId: UserId, cardId: string):
       },
     ];
 
+    const updatedHand: HandState = {
+      ...currentHand,
+      remainingHands: nextRemainingHands,
+      tricks: nextTricks,
+      cardTurnUserId: nextCardTurnUserId,
+    };
+
+    const handWinnerUserId = resolveHandWinnerFromTricks(nextTricks, state.manoUserId);
+    if (handWinnerUserId !== undefined) {
+      const { nextState, events } = finishHandWithAward({
+        state,
+        updatedHand,
+        winnerUserId: handWinnerUserId,
+        points: currentHand.trucoLevel,
+        pointsReason: 'HAND_WON',
+        handFinishReason: 'TRICKS_WON',
+        precedingEvents: trickEvents,
+      });
+
+      return {
+        ok: true,
+        nextState,
+        events,
+      };
+    }
+
     return {
       ok: true,
       nextState: {
         ...state,
-        currentHand: {
-          ...currentHand,
-          remainingHands: nextRemainingHands,
-          tricks: nextTricks,
-          cardTurnUserId: nextCardTurnUserId,
-        },
+        currentHand: updatedHand,
       },
-      events,
+      events: trickEvents,
     };
   }
 
