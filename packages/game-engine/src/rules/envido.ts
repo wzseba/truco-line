@@ -1,5 +1,5 @@
 import { calculateEnvido } from '../cards/envido-value.js';
-import { createDomainError } from '../state/errors.js';
+import { createDomainError, type DomainError } from '../state/errors.js';
 import type { DomainEvent } from '../state/events.js';
 import type { EnvidoStep, GameState, HandState, UserId } from '../state/game-state.js';
 import type { CommandResult } from '../state/results.js';
@@ -130,9 +130,26 @@ function resolveEnvidoDeclinedPoints(sequence: readonly EnvidoStep[]): number {
   return ENVIDO_SEQUENCE_TABLE[sequenceKey(sequence)]?.declinedPoints ?? 0;
 }
 
+function validateEnvidoStartWindow(hand: HandState, actorUserId: UserId): DomainError | undefined {
+  if (hand.envidoResolved) {
+    return createDomainError('ILLEGAL_ACTION', 'El Envido ya fue resuelto en esta mano.');
+  }
+
+  if (!isInFirstTrick(hand) || hasPlayedFirstCard(hand, actorUserId)) {
+    return createDomainError(
+      'ILLEGAL_ACTION',
+      'Solo se puede iniciar Envido en la primera baza antes de jugar la primera carta.',
+    );
+  }
+
+  return undefined;
+}
+
 /**
- * Ejecuta `CALL_ENVIDO`, `CALL_REAL_ENVIDO` o `CALL_FALTA_ENVIDO`
- * ya sea para iniciar Envido en `AWAITING_ACTION` o para elevar en `PENDING_ENVIDO_RESPONSE`.
+ * Ejecuta `CALL_ENVIDO`, `CALL_REAL_ENVIDO` o `CALL_FALTA_ENVIDO`:
+ * - En `AWAITING_ACTION`: inicia Envido en la primera baza antes de jugar carta propia.
+ * - En `PENDING_TRUCO_RESPONSE`: suspende el Truco pendiente si aplica «Envido está primero» (DR-01).
+ * - En `PENDING_ENVIDO_RESPONSE`: escala conforme a la tabla de secuencias.
  */
 export function callEnvido(
   state: GameState,
@@ -150,21 +167,9 @@ export function callEnvido(
       };
     }
 
-    if (currentHand.envidoResolved) {
-      return {
-        ok: false,
-        error: createDomainError('ILLEGAL_ACTION', 'El Envido ya fue resuelto en esta mano.'),
-      };
-    }
-
-    if (!isInFirstTrick(currentHand) || hasPlayedFirstCard(currentHand, actorUserId)) {
-      return {
-        ok: false,
-        error: createDomainError(
-          'ILLEGAL_ACTION',
-          'Solo se puede iniciar Envido en la primera baza antes de jugar la primera carta.',
-        ),
-      };
+    const windowError = validateEnvidoStartWindow(currentHand, actorUserId);
+    if (windowError) {
+      return { ok: false, error: windowError };
     }
 
     const responderUserId = getOpponentUserId(state.participants, actorUserId);
@@ -193,6 +198,63 @@ export function callEnvido(
           responderUserId,
           step,
           sequence: nextSequence,
+        },
+      ],
+    };
+  }
+
+  if (currentHand.phase === 'PENDING_TRUCO_RESPONSE') {
+    const pending = currentHand.pendingChallenge;
+    if (pending?.kind !== 'TRUCO') {
+      return {
+        ok: false,
+        error: createDomainError('INVALID_PHASE', 'No hay un desafío de Truco pendiente.'),
+      };
+    }
+
+    if (pending.responderUserId !== actorUserId) {
+      return {
+        ok: false,
+        error: createDomainError(
+          'NOT_YOUR_TURN',
+          'Solo el destinatario del Truco puede anteponer «Envido está primero».',
+        ),
+      };
+    }
+
+    const windowError = validateEnvidoStartWindow(currentHand, actorUserId);
+    if (windowError) {
+      return { ok: false, error: windowError };
+    }
+
+    const nextSequence: readonly EnvidoStep[] = [step];
+    const responderUserId = pending.callerUserId;
+
+    return {
+      ok: true,
+      nextState: {
+        ...state,
+        currentHand: {
+          ...currentHand,
+          phase: 'PENDING_ENVIDO_RESPONSE',
+          suspendedChallenge: pending,
+          pendingChallenge: {
+            kind: 'ENVIDO',
+            sequence: nextSequence,
+            callerUserId: actorUserId,
+            responderUserId,
+          },
+        },
+      },
+      events: [
+        {
+          type: 'EnvidoCalled',
+          handIndex: state.handIndex,
+          callerUserId: actorUserId,
+          responderUserId,
+          step,
+          sequence: nextSequence,
+          suspendedTrucoLevel: pending.proposedLevel,
         },
       ],
     };
@@ -387,6 +449,33 @@ export function respondToEnvido(
         finishReason: 'SCORE_REACHED',
       },
       events: [resolutionEvent, ...award.events, handFinishedEvent, matchFinishedEvent],
+    };
+  }
+
+  const suspended = handWithoutPending.suspendedChallenge;
+  if (suspended) {
+    const { suspendedChallenge: _clearedSuspended, ...handWithoutChallenges } = handWithoutPending;
+    const trucoResumedEvent: DomainEvent = {
+      type: 'TrucoResumed',
+      handIndex: state.handIndex,
+      callerUserId: suspended.callerUserId,
+      responderUserId: suspended.responderUserId,
+      proposedLevel: suspended.proposedLevel,
+    };
+
+    return {
+      ok: true,
+      nextState: {
+        ...state,
+        scores: award.scores,
+        currentHand: {
+          ...handWithoutChallenges,
+          envidoResolved: true,
+          phase: 'PENDING_TRUCO_RESPONSE',
+          pendingChallenge: suspended,
+        },
+      },
+      events: [resolutionEvent, ...award.events, trucoResumedEvent],
     };
   }
 

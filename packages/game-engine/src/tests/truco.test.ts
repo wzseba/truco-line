@@ -461,3 +461,309 @@ describe('T010 — Truco, Retruco, Vale cuatro y propiedad de «el quiero»', ()
     expect(JSON.parse(JSON.stringify(decline))).toEqual(decline);
   });
 });
+
+describe('T011 — Suspensión y reanudación por «Envido está primero» (DR-01, DR-03, AC-010)', () => {
+  it('suspende Truco pendiente al cantar Envido, permite escalar Envido y retoma el Truco con el mismo destinatario (AC-010)', () => {
+    // A tiene 29 de envido, B tiene 25
+    const start = createTrucoMatch({
+      manoCards: [getCard('7_ESPADAS'), getCard('2_ESPADAS'), getCard('1_ESPADAS')],
+      dealerCards: [getCard('5_OROS'), getCard('12_OROS'), getCard('4_COPAS')],
+    });
+
+    // A canta Truco en 1ra baza antes de tirar carta
+    const trucoA = applyCommand(start, 'user-a', { type: 'CALL_TRUCO' });
+    expect(trucoA.ok).toBe(true);
+    if (!trucoA.ok) return;
+
+    // B (destinatario sin carta jugada) canta Envido -> «Envido está primero»
+    const envidoB = applyCommand(deepFreeze(trucoA.nextState), 'user-b', {
+      type: 'CALL_ENVIDO',
+    });
+    expect(envidoB.ok).toBe(true);
+    if (!envidoB.ok) return;
+
+    expect(envidoB.nextState.currentHand.phase).toBe('PENDING_ENVIDO_RESPONSE');
+    expect(envidoB.nextState.currentHand.pendingChallenge).toEqual({
+      kind: 'ENVIDO',
+      sequence: ['ENVIDO'],
+      callerUserId: 'user-b',
+      responderUserId: 'user-a',
+    });
+    expect(envidoB.nextState.currentHand.suspendedChallenge).toEqual({
+      kind: 'TRUCO',
+      proposedLevel: 2,
+      callerUserId: 'user-a',
+      responderUserId: 'user-b',
+    });
+    expect(envidoB.events).toEqual([
+      {
+        type: 'EnvidoCalled',
+        handIndex: 0,
+        callerUserId: 'user-b',
+        responderUserId: 'user-a',
+        step: 'ENVIDO',
+        sequence: ['ENVIDO'],
+        suspendedTrucoLevel: 2,
+      },
+    ]);
+
+    // Mientras Envido está pendiente no se puede responder o escalar Truco ni jugar carta
+    const trucoWhileSuspended = applyCommand(deepFreeze(envidoB.nextState), 'user-a', {
+      type: 'CALL_RETRUCO',
+    });
+    expect(trucoWhileSuspended.ok).toBe(false);
+    if (!trucoWhileSuspended.ok) expect(trucoWhileSuspended.error.code).toBe('INVALID_PHASE');
+
+    // A eleva a Real Envido y B acepta (sin llegar a 15 -> 5 pts para A)
+    const realEnvidoA = applyCommand(deepFreeze(envidoB.nextState), 'user-a', {
+      type: 'CALL_REAL_ENVIDO',
+    });
+    expect(realEnvidoA.ok).toBe(true);
+    if (!realEnvidoA.ok) return;
+
+    const acceptEnvidoB = applyCommand(deepFreeze(realEnvidoA.nextState), 'user-b', {
+      type: 'ACCEPT',
+    });
+    expect(acceptEnvidoB.ok).toBe(true);
+    if (!acceptEnvidoB.ok) return;
+
+    // El Truco pendiente se retoma automáticamente con B como destinatario
+    expect(acceptEnvidoB.nextState.scores).toEqual({ 'user-a': 5, 'user-b': 0 });
+    expect(acceptEnvidoB.nextState.currentHand.envidoResolved).toBe(true);
+    expect(acceptEnvidoB.nextState.currentHand.phase).toBe('PENDING_TRUCO_RESPONSE');
+    expect(acceptEnvidoB.nextState.currentHand.suspendedChallenge).toBeUndefined();
+    expect(acceptEnvidoB.nextState.currentHand.pendingChallenge).toEqual({
+      kind: 'TRUCO',
+      proposedLevel: 2,
+      callerUserId: 'user-a',
+      responderUserId: 'user-b',
+    });
+    expect(acceptEnvidoB.nextState.currentHand.cardTurnUserId).toBe('user-a');
+    expect(acceptEnvidoB.events.at(-1)).toEqual({
+      type: 'TrucoResumed',
+      handIndex: 0,
+      callerUserId: 'user-a',
+      responderUserId: 'user-b',
+      proposedLevel: 2,
+    });
+
+    // B no puede volver a cantar Envido al retomarse el Truco
+    const secondEnvido = applyCommand(deepFreeze(acceptEnvidoB.nextState), 'user-b', {
+      type: 'CALL_ENVIDO',
+    });
+    expect(secondEnvido.ok).toBe(false);
+    if (!secondEnvido.ok) expect(secondEnvido.error.code).toBe('ILLEGAL_ACTION');
+
+    // B ahora acepta el Truco retomado y A conserva el turno para tirar su 1.ª carta
+    const acceptTrucoB = applyCommand(deepFreeze(acceptEnvidoB.nextState), 'user-b', {
+      type: 'ACCEPT',
+    });
+    expect(acceptTrucoB.ok).toBe(true);
+    if (!acceptTrucoB.ok) return;
+
+    expect(acceptTrucoB.nextState.currentHand.phase).toBe('AWAITING_ACTION');
+    expect(acceptTrucoB.nextState.currentHand.trucoLevel).toBe(2);
+    expect(acceptTrucoB.nextState.currentHand.trucoRaiseOwnerUserId).toBe('user-b');
+    expect(acceptTrucoB.nextState.currentHand.cardTurnUserId).toBe('user-a');
+    expect(JSON.parse(JSON.stringify(acceptTrucoB))).toEqual(acceptTrucoB);
+  });
+
+  it('retoma el Truco suspendido cuando el Envido es rechazado sin alcanzar 15 puntos', () => {
+    const start = createTrucoMatch();
+
+    const trucoA = applyCommand(start, 'user-a', { type: 'CALL_TRUCO' });
+    expect(trucoA.ok).toBe(true);
+    if (!trucoA.ok) return;
+
+    const envidoB = applyCommand(deepFreeze(trucoA.nextState), 'user-b', {
+      type: 'CALL_REAL_ENVIDO',
+    });
+    expect(envidoB.ok).toBe(true);
+    if (!envidoB.ok) return;
+
+    const declineEnvidoA = applyCommand(deepFreeze(envidoB.nextState), 'user-a', {
+      type: 'DECLINE',
+    });
+    expect(declineEnvidoA.ok).toBe(true);
+    if (!declineEnvidoA.ok) return;
+
+    expect(declineEnvidoA.nextState.scores).toEqual({ 'user-a': 0, 'user-b': 1 });
+    expect(declineEnvidoA.nextState.currentHand.phase).toBe('PENDING_TRUCO_RESPONSE');
+    expect(declineEnvidoA.nextState.currentHand.suspendedChallenge).toBeUndefined();
+    expect(declineEnvidoA.nextState.currentHand.pendingChallenge).toEqual({
+      kind: 'TRUCO',
+      proposedLevel: 2,
+      callerUserId: 'user-a',
+      responderUserId: 'user-b',
+    });
+    expect(declineEnvidoA.events.some((e) => e.type === 'TrucoResumed')).toBe(true);
+
+    // Al retomarse, B rechaza el Truco -> A suma 1 punto y conserva B su punto de Envido
+    const declineTrucoB = applyCommand(deepFreeze(declineEnvidoA.nextState), 'user-b', {
+      type: 'DECLINE',
+    });
+    expect(declineTrucoB.ok).toBe(true);
+    if (!declineTrucoB.ok) return;
+
+    expect(declineTrucoB.nextState.scores).toEqual({ 'user-a': 1, 'user-b': 1 });
+    expect(declineTrucoB.nextState.currentHand.phase).toBe('HAND_FINISHED');
+  });
+
+  it('permite a A responder/elevar aunque ya jugó su 1.ª carta si B suspende Retruco con Envido (DR-01)', () => {
+    const start = createTrucoMatch({
+      manoCards: [getCard('7_ESPADAS'), getCard('2_ESPADAS'), getCard('1_ESPADAS')],
+      dealerCards: [getCard('5_OROS'), getCard('12_OROS'), getCard('4_COPAS')],
+    });
+
+    // A juega su 1.ª carta -> B canta Truco -> A ya jugó su 1.ª carta (no puede iniciar Envido) y responde Retruco
+    const playA1 = applyCommand(start, 'user-a', { type: 'PLAY_CARD', cardId: '7_ESPADAS' });
+    expect(playA1.ok).toBe(true);
+    if (!playA1.ok) return;
+
+    const trucoB = applyCommand(deepFreeze(playA1.nextState), 'user-b', { type: 'CALL_TRUCO' });
+    expect(trucoB.ok).toBe(true);
+    if (!trucoB.ok) return;
+
+    const aTriesEnvido = applyCommand(deepFreeze(trucoB.nextState), 'user-a', {
+      type: 'CALL_ENVIDO',
+    });
+    expect(aTriesEnvido.ok).toBe(false);
+    if (!aTriesEnvido.ok) expect(aTriesEnvido.error.code).toBe('ILLEGAL_ACTION');
+
+    const retrucoA = applyCommand(deepFreeze(trucoB.nextState), 'user-a', {
+      type: 'CALL_RETRUCO',
+    });
+    expect(retrucoA.ok).toBe(true);
+    if (!retrucoA.ok) return;
+
+    // B aún no jugó su 1.ª carta -> suspende Retruco con Envido
+    const envidoB = applyCommand(deepFreeze(retrucoA.nextState), 'user-b', {
+      type: 'CALL_ENVIDO',
+    });
+    expect(envidoB.ok).toBe(true);
+    if (!envidoB.ok) return;
+
+    expect(envidoB.nextState.currentHand.suspendedChallenge).toEqual({
+      kind: 'TRUCO',
+      proposedLevel: 3,
+      callerUserId: 'user-a',
+      responderUserId: 'user-b',
+    });
+
+    // A, aunque ya jugó su 1.ª carta, puede elevar a Real Envido
+    const realEnvidoA = applyCommand(deepFreeze(envidoB.nextState), 'user-a', {
+      type: 'CALL_REAL_ENVIDO',
+    });
+    expect(realEnvidoA.ok).toBe(true);
+    if (!realEnvidoA.ok) return;
+
+    const acceptEnvidoB = applyCommand(deepFreeze(realEnvidoA.nextState), 'user-b', {
+      type: 'ACCEPT',
+    });
+    expect(acceptEnvidoB.ok).toBe(true);
+    if (!acceptEnvidoB.ok) return;
+
+    expect(acceptEnvidoB.nextState.scores).toEqual({ 'user-a': 5, 'user-b': 0 });
+    expect(acceptEnvidoB.nextState.currentHand.phase).toBe('PENDING_TRUCO_RESPONSE');
+    expect(acceptEnvidoB.nextState.currentHand.pendingChallenge).toEqual({
+      kind: 'TRUCO',
+      proposedLevel: 3,
+      callerUserId: 'user-a',
+      responderUserId: 'user-b',
+    });
+  });
+
+  it('corta la partida de inmediato sin retomar el Truco suspendido si el Envido alcanza 15 puntos (DR-03)', () => {
+    // Escenario 1: por ACCEPT (Falta Envido con marcador 11-10 -> vale 4, B gana o A gana -> 15)
+    const startAccept = createTrucoMatch({
+      manoCards: [getCard('7_ESPADAS'), getCard('2_ESPADAS'), getCard('1_ESPADAS')],
+      dealerCards: [getCard('5_OROS'), getCard('12_OROS'), getCard('4_COPAS')],
+      scores: { 'user-a': 11, 'user-b': 10 },
+    });
+
+    const truco1 = applyCommand(startAccept, 'user-a', { type: 'CALL_TRUCO' });
+    expect(truco1.ok).toBe(true);
+    if (!truco1.ok) return;
+
+    const faltaB = applyCommand(deepFreeze(truco1.nextState), 'user-b', {
+      type: 'CALL_FALTA_ENVIDO',
+    });
+    expect(faltaB.ok).toBe(true);
+    if (!faltaB.ok) return;
+
+    const acceptFaltaA = applyCommand(deepFreeze(faltaB.nextState), 'user-a', { type: 'ACCEPT' });
+    expect(acceptFaltaA.ok).toBe(true);
+    if (!acceptFaltaA.ok) return;
+
+    expect(acceptFaltaA.nextState.status).toBe('FINISHED');
+    expect(acceptFaltaA.nextState.winnerUserId).toBe('user-a');
+    expect(acceptFaltaA.nextState.finishReason).toBe('SCORE_REACHED');
+    expect(acceptFaltaA.nextState.scores).toEqual({ 'user-a': 15, 'user-b': 10 });
+    expect(acceptFaltaA.nextState.currentHand.phase).toBe('HAND_FINISHED');
+    expect(acceptFaltaA.nextState.currentHand.pendingChallenge).toBeUndefined();
+    expect(acceptFaltaA.nextState.currentHand.suspendedChallenge).toBeUndefined();
+    expect(acceptFaltaA.events.some((e) => e.type === 'TrucoResumed')).toBe(false);
+    expect(acceptFaltaA.events.filter((e) => e.type === 'MatchFinished')).toHaveLength(1);
+
+    // Escenario 2: por DECLINE cuando el emisor del Envido tiene 14
+    const startDecline = createTrucoMatch({ scores: { 'user-a': 10, 'user-b': 14 } });
+    const truco2 = applyCommand(startDecline, 'user-a', { type: 'CALL_TRUCO' });
+    expect(truco2.ok).toBe(true);
+    if (!truco2.ok) return;
+
+    const envidoB = applyCommand(deepFreeze(truco2.nextState), 'user-b', { type: 'CALL_ENVIDO' });
+    expect(envidoB.ok).toBe(true);
+    if (!envidoB.ok) return;
+
+    const declineEnvidoA = applyCommand(deepFreeze(envidoB.nextState), 'user-a', {
+      type: 'DECLINE',
+    });
+    expect(declineEnvidoA.ok).toBe(true);
+    if (!declineEnvidoA.ok) return;
+
+    expect(declineEnvidoA.nextState.status).toBe('FINISHED');
+    expect(declineEnvidoA.nextState.winnerUserId).toBe('user-b');
+    expect(declineEnvidoA.nextState.scores).toEqual({ 'user-a': 10, 'user-b': 15 });
+    expect(declineEnvidoA.nextState.currentHand.suspendedChallenge).toBeUndefined();
+    expect(declineEnvidoA.events.some((e) => e.type === 'TrucoResumed')).toBe(false);
+    expect(declineEnvidoA.events.filter((e) => e.type === 'MatchFinished')).toHaveLength(1);
+  });
+
+  it('rechaza «Envido está primero» fuera de 1.ª baza o por el emisor del Truco sin mutar estado', () => {
+    const start = createTrucoMatch();
+
+    // Emisor del Truco no puede cantar Envido mientras espera respuesta del rival
+    const trucoA = applyCommand(start, 'user-a', { type: 'CALL_TRUCO' });
+    expect(trucoA.ok).toBe(true);
+    if (!trucoA.ok) return;
+
+    const callerTriesEnvido = applyCommand(deepFreeze(trucoA.nextState), 'user-a', {
+      type: 'CALL_ENVIDO',
+    });
+    expect(callerTriesEnvido.ok).toBe(false);
+    if (!callerTriesEnvido.ok) expect(callerTriesEnvido.error.code).toBe('NOT_YOUR_TURN');
+
+    // En 2.ª baza (baza 0 ya cerrada), B responde a Truco de A -> no puede cantar Envido
+    let state = start;
+    const plays: ReadonlyArray<readonly [UserId, string]> = [
+      ['user-a', '1_ESPADAS'],
+      ['user-b', '4_OROS'],
+    ];
+    for (const [actor, cardId] of plays) {
+      const res = applyCommand(deepFreeze(state), actor, { type: 'PLAY_CARD', cardId });
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      state = res.nextState;
+    }
+
+    const trucoInTrick1 = applyCommand(deepFreeze(state), 'user-a', { type: 'CALL_TRUCO' });
+    expect(trucoInTrick1.ok).toBe(true);
+    if (!trucoInTrick1.ok) return;
+
+    const envidoInTrick1 = applyCommand(deepFreeze(trucoInTrick1.nextState), 'user-b', {
+      type: 'CALL_ENVIDO',
+    });
+    expect(envidoInTrick1.ok).toBe(false);
+    if (!envidoInTrick1.ok) expect(envidoInTrick1.error.code).toBe('ILLEGAL_ACTION');
+  });
+});
