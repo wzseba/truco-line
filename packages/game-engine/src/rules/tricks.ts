@@ -257,3 +257,59 @@ export function playCard(state: GameState, actorUserId: UserId, cardId: string):
     events,
   };
 }
+
+/**
+ * Ejecuta `FOLD_HAND` según DR-04:
+ * - Solo permitido en `AWAITING_ACTION`, sin cantos pendientes y en turno propio (`cardTurnUserId`).
+ * - Adjudica al rival el `trucoLevel` vigente sin penalidad extra por «mazo en primera».
+ */
+export function foldHand(state: GameState, actorUserId: UserId): CommandResult {
+  const { currentHand } = state;
+
+  if (
+    currentHand.phase !== 'AWAITING_ACTION' ||
+    currentHand.pendingChallenge !== undefined ||
+    currentHand.suspendedChallenge !== undefined
+  ) {
+    return {
+      ok: false,
+      error: createDomainError(
+        'INVALID_PHASE',
+        'No podés irte al mazo con cantos pendientes o fuera de la fase de jugada.',
+      ),
+    };
+  }
+
+  if (currentHand.cardTurnUserId !== actorUserId) {
+    return {
+      ok: false,
+      error: createDomainError('NOT_YOUR_TURN', 'Solo podés irte al mazo en tu turno de carta.'),
+    };
+  }
+
+  const beneficiaryUserId = getOpponentUserId(state.participants, actorUserId);
+  const awardedPoints = currentHand.trucoLevel;
+  const handFoldedEvent: DomainEvent = {
+    type: 'HandFolded',
+    handIndex: state.handIndex,
+    actorUserId,
+    beneficiaryUserId,
+    trucoLevel: currentHand.trucoLevel,
+  };
+
+  const { nextState, events } = finishHandWithAward({
+    state,
+    updatedHand: currentHand,
+    winnerUserId: beneficiaryUserId,
+    points: awardedPoints,
+    pointsReason: 'HAND_FOLDED',
+    handFinishReason: 'HAND_FOLDED',
+    precedingEvents: [handFoldedEvent],
+  });
+
+  return {
+    ok: true,
+    nextState,
+    events,
+  };
+}

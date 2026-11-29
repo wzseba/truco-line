@@ -1,6 +1,6 @@
 # TASKS-001 — Backlog del motor de Truco
 
-**Estado:** `T000`–`T011` completadas; `T012+` pendientes de autorización. Las casillas marcadas corresponden únicamente a trabajo verificado.
+**Estado:** `T000`–`T012` completadas; `T013+` pendientes de autorización. Las casillas marcadas corresponden únicamente a trabajo verificado.
 
 ## Definición de reglas y preparación
 
@@ -22,7 +22,7 @@
 - [x] **T009 (P0):** implementar estados, ventanas y escaladas de Envido según DR-01 y DR-02 (incluyendo re-subida del mano tras 1.ª carta jugada y Falta Envido). **Prueba:** todas las filas de la tabla de aceptados/rechazados y empate favorable a mano (`packages/game-engine/src/tests/envido.test.ts`, `pnpm test`, `pnpm typecheck`, `pnpm lint`).
 - [x] **T010 (P0):** implementar Truco/Retruco/Vale cuatro y propiedad de «el quiero» (`trucoRaiseOwnerUserId`). **Prueba:** escaladas en turno y en respuesta directa, rechazos 1/2/3, cierre con 2/3/4, rechazo de auto-subida (`packages/game-engine/src/tests/truco.test.ts`, `pnpm test`, `pnpm typecheck`, `pnpm lint`).
 - [x] **T011 (P0):** implementar suspensión/reanudación por «Envido está primero» según DR-01 y DR-03. **Prueba:** Truco pendiente → Envido → respuesta → retoma Truco (o corta en 15 si Envido define la partida) (`packages/game-engine/src/tests/truco.test.ts`, `pnpm test`, `pnpm typecheck`, `pnpm lint`).
-- [ ] **T012 (P0):** implementar `FOLD_HAND` según DR-04 (solo en `AWAITING_ACTION` y turno propio, sin cantos pendientes, adjudica valor de Truco vigente). **Prueba:** aceptado sin cantos y con Truco aceptado; rechazado ante cantos pendientes o fuera de turno.
+- [x] **T012 (P0):** implementar `FOLD_HAND` según DR-04 (solo en `AWAITING_ACTION` y turno propio, sin cantos pendientes, adjudica valor de Truco vigente). **Prueba:** aceptado sin cantos y con Truco aceptado; rechazado ante cantos pendientes o fuera de turno (`packages/game-engine/src/tests/truco.test.ts`, `pnpm test`, `pnpm typecheck`, `pnpm lint`).
 - [ ] **T013 (P0):** implementar puntajes, corte inmediato en 15 (DR-03), `dealNextHand(state, shuffledDeck)` con alternancia de mano/repartidor y `forfeitMatch(state, forfeitingUserId)` (DR-05). **Prueba:** partido 14–x, corte inmediato por Envido o baza, cambio de mano, abandono auditable y único `MatchFinished`.
 
 ## Comandos legales, proyección y calidad

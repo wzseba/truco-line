@@ -767,3 +767,182 @@ describe('T011 — Suspensión y reanudación por «Envido está primero» (DR-0
     if (!envidoInTrick1.ok) expect(envidoInTrick1.error.code).toBe('ILLEGAL_ACTION');
   });
 });
+
+describe('T012 — Irse al mazo (FOLD_HAND) según DR-04 y AC-011', () => {
+  it('en AWAITING_ACTION sin cantos en primera baza adjudica 1 punto al rival sin penalidad extra (DR-04)', () => {
+    const start = createTrucoMatch();
+
+    const foldRes = applyCommand(start, 'user-a', { type: 'FOLD_HAND' });
+    expect(foldRes.ok).toBe(true);
+    if (!foldRes.ok) return;
+
+    expect(foldRes.nextState.scores).toEqual({ 'user-a': 0, 'user-b': 1 });
+    expect(foldRes.nextState.currentHand.phase).toBe('HAND_FINISHED');
+    expect(foldRes.nextState.status).toBe('ACTIVE');
+    expect(foldRes.events).toEqual([
+      {
+        type: 'HandFolded',
+        handIndex: 0,
+        actorUserId: 'user-a',
+        beneficiaryUserId: 'user-b',
+        trucoLevel: 1,
+      },
+      {
+        type: 'PointsAwarded',
+        handIndex: 0,
+        beneficiaryUserId: 'user-b',
+        points: 1,
+        reason: 'HAND_FOLDED',
+        scoresAfter: { 'user-a': 0, 'user-b': 1 },
+      },
+      {
+        type: 'HandFinished',
+        handIndex: 0,
+        winnerUserId: 'user-b',
+        pointsAwarded: 1,
+        reason: 'HAND_FOLDED',
+      },
+    ]);
+    expect(JSON.parse(JSON.stringify(foldRes))).toEqual(foldRes);
+  });
+
+  it('conserva los puntos de Envido ya resueltos cuando un jugador se va al mazo', () => {
+    const start = createTrucoMatch({
+      manoCards: [getCard('7_ESPADAS'), getCard('2_ESPADAS'), getCard('1_ESPADAS')],
+      dealerCards: [getCard('5_OROS'), getCard('12_OROS'), getCard('4_COPAS')],
+    });
+
+    // Real Envido aceptado por B -> A suma 3 puntos
+    const re = applyCommand(start, 'user-a', { type: 'CALL_REAL_ENVIDO' });
+    expect(re.ok).toBe(true);
+    if (!re.ok) return;
+
+    const acc = applyCommand(deepFreeze(re.nextState), 'user-b', { type: 'ACCEPT' });
+    expect(acc.ok).toBe(true);
+    if (!acc.ok) return;
+
+    // A juega carta -> turno pasa a B -> B se va al mazo -> A suma 1 punto adicional (total 4)
+    const playA = applyCommand(deepFreeze(acc.nextState), 'user-a', {
+      type: 'PLAY_CARD',
+      cardId: '7_ESPADAS',
+    });
+    expect(playA.ok).toBe(true);
+    if (!playA.ok) return;
+
+    const foldB = applyCommand(deepFreeze(playA.nextState), 'user-b', { type: 'FOLD_HAND' });
+    expect(foldB.ok).toBe(true);
+    if (!foldB.ok) return;
+
+    expect(foldB.nextState.scores).toEqual({ 'user-a': 4, 'user-b': 0 });
+    expect(foldB.nextState.currentHand.phase).toBe('HAND_FINISHED');
+  });
+
+  it.each<{ readonly level: 2 | 3 | 4 }>([{ level: 2 }, { level: 3 }, { level: 4 }])(
+    'adjudica $level puntos cuando hay Truco aceptado de nivel $level y el jugador en turno se va al mazo',
+    ({ level }) => {
+      let state = createTrucoMatch();
+
+      const c2 = applyCommand(state, 'user-a', { type: 'CALL_TRUCO' });
+      expect(c2.ok).toBe(true);
+      if (!c2.ok) return;
+      state = c2.nextState;
+
+      if (level >= 3) {
+        const c3 = applyCommand(deepFreeze(state), 'user-b', { type: 'CALL_RETRUCO' });
+        expect(c3.ok).toBe(true);
+        if (!c3.ok) return;
+        state = c3.nextState;
+      }
+
+      if (level === 4) {
+        const c4 = applyCommand(deepFreeze(state), 'user-a', { type: 'CALL_VALE_CUATRO' });
+        expect(c4.ok).toBe(true);
+        if (!c4.ok) return;
+        state = c4.nextState;
+      }
+
+      const responder = state.currentHand.pendingChallenge?.responderUserId;
+      expect(responder).toBeDefined();
+      if (!responder) return;
+
+      const accepted = applyCommand(deepFreeze(state), responder, { type: 'ACCEPT' });
+      expect(accepted.ok).toBe(true);
+      if (!accepted.ok) return;
+
+      // El turno sigue siendo de user-a, quien se va al mazo -> user-b suma `level` puntos
+      const folded = applyCommand(deepFreeze(accepted.nextState), 'user-a', { type: 'FOLD_HAND' });
+      expect(folded.ok).toBe(true);
+      if (!folded.ok) return;
+
+      expect(folded.nextState.scores).toEqual({ 'user-a': 0, 'user-b': level });
+      expect(folded.nextState.currentHand.phase).toBe('HAND_FINISHED');
+      expect(folded.events[0]).toEqual({
+        type: 'HandFolded',
+        handIndex: 0,
+        actorUserId: 'user-a',
+        beneficiaryUserId: 'user-b',
+        trucoLevel: level,
+      });
+    },
+  );
+
+  it('finaliza la partida si FOLD_HAND lleva al rival a 15 o más puntos', () => {
+    const start = createTrucoMatch({ scores: { 'user-a': 10, 'user-b': 14 } });
+
+    const folded = applyCommand(start, 'user-a', { type: 'FOLD_HAND' });
+    expect(folded.ok).toBe(true);
+    if (!folded.ok) return;
+
+    expect(folded.nextState.status).toBe('FINISHED');
+    expect(folded.nextState.winnerUserId).toBe('user-b');
+    expect(folded.nextState.finishReason).toBe('SCORE_REACHED');
+    expect(folded.nextState.scores).toEqual({ 'user-a': 10, 'user-b': 15 });
+    expect(folded.events.filter((e) => e.type === 'MatchFinished')).toHaveLength(1);
+  });
+
+  it('rechaza FOLD_HAND fuera de turno o ante cantos pendientes sin mutar estado (AC-011)', () => {
+    const start = createTrucoMatch();
+
+    // Fuera de turno en AWAITING_ACTION
+    const outOfTurn = applyCommand(start, 'user-b', { type: 'FOLD_HAND' });
+    expect(outOfTurn.ok).toBe(false);
+    if (!outOfTurn.ok) expect(outOfTurn.error.code).toBe('NOT_YOUR_TURN');
+
+    // Con Truco pendiente (ni caller ni responder pueden usar FOLD_HAND; deben responder DECLINE)
+    const truco = applyCommand(start, 'user-a', { type: 'CALL_TRUCO' });
+    expect(truco.ok).toBe(true);
+    if (!truco.ok) return;
+
+    for (const actor of ['user-a', 'user-b'] as const) {
+      const foldWithTruco = applyCommand(deepFreeze(truco.nextState), actor, {
+        type: 'FOLD_HAND',
+      });
+      expect(foldWithTruco.ok).toBe(false);
+      if (!foldWithTruco.ok) expect(foldWithTruco.error.code).toBe('INVALID_PHASE');
+    }
+
+    // Con Envido pendiente
+    const envido = applyCommand(start, 'user-a', { type: 'CALL_ENVIDO' });
+    expect(envido.ok).toBe(true);
+    if (!envido.ok) return;
+
+    for (const actor of ['user-a', 'user-b'] as const) {
+      const foldWithEnvido = applyCommand(deepFreeze(envido.nextState), actor, {
+        type: 'FOLD_HAND',
+      });
+      expect(foldWithEnvido.ok).toBe(false);
+      if (!foldWithEnvido.ok) expect(foldWithEnvido.error.code).toBe('INVALID_PHASE');
+    }
+
+    // Con mano ya finalizada (HAND_FINISHED)
+    const foldedOnce = applyCommand(start, 'user-a', { type: 'FOLD_HAND' });
+    expect(foldedOnce.ok).toBe(true);
+    if (!foldedOnce.ok) return;
+
+    const foldAgain = applyCommand(deepFreeze(foldedOnce.nextState), 'user-b', {
+      type: 'FOLD_HAND',
+    });
+    expect(foldAgain.ok).toBe(false);
+    if (!foldAgain.ok) expect(foldAgain.error.code).toBe('INVALID_PHASE');
+  });
+});

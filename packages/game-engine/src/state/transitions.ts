@@ -1,5 +1,5 @@
 import { callEnvido, respondToEnvido } from '../rules/envido.js';
-import { playCard } from '../rules/tricks.js';
+import { foldHand, playCard } from '../rules/tricks.js';
 import { callTruco, respondToTruco } from '../rules/truco.js';
 import type { GameCommand } from './commands.js';
 import { createDomainError } from './errors.js';
@@ -66,12 +66,6 @@ export function applyCommand(
         ),
       };
     case 'FOLD_HAND':
-      return {
-        ok: false,
-        error: createDomainError(
-          'ILLEGAL_ACTION',
-          `Comando '${command.type}' aún no habilitado en esta etapa.`,
-        ),
-      };
+      return foldHand(state, actorUserId);
   }
 }
