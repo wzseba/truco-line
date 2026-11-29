@@ -10,7 +10,7 @@ import {
   TARGET_SCORE,
   type UserId,
 } from '../state/game-state.js';
-import type { CreateGameResult } from '../state/results.js';
+import type { CommandResult, CreateGameResult } from '../state/results.js';
 
 function isValidUserId(value: unknown): value is UserId {
   return typeof value === 'string' && value.trim().length > 0;
@@ -186,5 +186,82 @@ export function createGame(config: GameConfig, shuffledDeck: readonly Card[]): C
     ok: true,
     state,
     events,
+  };
+}
+
+/**
+ * Abre la siguiente mano tras finalizar la actual con ambos puntajes por debajo del objetivo,
+ * alternando `manoUserId` y `dealerUserId` y descartando las 34 cartas sobrantes del nuevo mazo.
+ */
+export function dealNextHand(state: GameState, shuffledDeck: readonly Card[]): CommandResult {
+  if (state.status !== 'ACTIVE') {
+    return {
+      ok: false,
+      error: createDomainError(
+        'MATCH_ALREADY_FINISHED',
+        'No se puede repartir una nueva mano porque la partida ya finalizó.',
+      ),
+    };
+  }
+
+  const [p0, p1] = state.participants;
+  if (
+    (state.scores[p0] ?? 0) >= state.targetScore ||
+    (state.scores[p1] ?? 0) >= state.targetScore
+  ) {
+    return {
+      ok: false,
+      error: createDomainError(
+        'MATCH_ALREADY_FINISHED',
+        'La partida ya alcanzó el puntaje objetivo.',
+      ),
+    };
+  }
+
+  if (state.currentHand.phase !== 'HAND_FINISHED') {
+    return {
+      ok: false,
+      error: createDomainError(
+        'INVALID_PHASE',
+        `Solo se puede repartir la siguiente mano cuando la mano actual finalizó (${state.currentHand.phase}).`,
+      ),
+    };
+  }
+
+  const deckValidation = validateDeck(shuffledDeck);
+  if (!deckValidation.ok) {
+    return {
+      ok: false,
+      error: deckValidation.error,
+    };
+  }
+
+  const nextManoUserId = state.dealerUserId;
+  const nextDealerUserId = state.manoUserId;
+  const nextHandIndex = state.handIndex + 1;
+  const { handState, dealtHands } = buildDealtHand(
+    deckValidation.deck,
+    nextManoUserId,
+    nextDealerUserId,
+  );
+
+  return {
+    ok: true,
+    nextState: {
+      ...state,
+      handIndex: nextHandIndex,
+      manoUserId: nextManoUserId,
+      dealerUserId: nextDealerUserId,
+      currentHand: handState,
+    },
+    events: [
+      {
+        type: 'HandDealt',
+        handIndex: nextHandIndex,
+        manoUserId: nextManoUserId,
+        dealerUserId: nextDealerUserId,
+        dealtHands,
+      },
+    ],
   };
 }

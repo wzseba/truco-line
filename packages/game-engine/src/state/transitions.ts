@@ -1,9 +1,9 @@
 import { callEnvido, respondToEnvido } from '../rules/envido.js';
-import { foldHand, playCard } from '../rules/tricks.js';
+import { foldHand, getOpponentUserId, playCard } from '../rules/tricks.js';
 import { callTruco, respondToTruco } from '../rules/truco.js';
 import type { GameCommand } from './commands.js';
 import { createDomainError } from './errors.js';
-import type { GameState, UserId } from './game-state.js';
+import type { GameState, HandState, UserId } from './game-state.js';
 import type { CommandResult } from './results.js';
 
 /**
@@ -68,4 +68,62 @@ export function applyCommand(
     case 'FOLD_HAND':
       return foldHand(state, actorUserId);
   }
+}
+
+/**
+ * Operación exclusiva de servidor (DR-05): ante vencimiento del plazo de desconexión/gracia,
+ * finaliza la partida en estado `ABANDONED`, adjudica victoria al rival y emite `MatchFinished` único.
+ */
+export function forfeitMatch(state: GameState, forfeitingUserId: UserId): CommandResult {
+  if (state.status !== 'ACTIVE') {
+    return {
+      ok: false,
+      error: createDomainError(
+        'MATCH_ALREADY_FINISHED',
+        'La partida ya finalizó y no puede abandonarse nuevamente.',
+      ),
+    };
+  }
+
+  if (typeof forfeitingUserId !== 'string' || !state.participants.includes(forfeitingUserId)) {
+    return {
+      ok: false,
+      error: createDomainError(
+        'INVALID_PLAYER',
+        'El jugador indicado para el abandono no participa en esta partida.',
+      ),
+    };
+  }
+
+  const winnerUserId = getOpponentUserId(state.participants, forfeitingUserId);
+  const {
+    pendingChallenge: _clearedPending,
+    suspendedChallenge: _clearedSuspended,
+    ...handWithoutChallenges
+  } = state.currentHand;
+
+  const finishedHand: HandState = {
+    ...handWithoutChallenges,
+    phase: 'HAND_FINISHED',
+  };
+
+  return {
+    ok: true,
+    nextState: {
+      ...state,
+      currentHand: finishedHand,
+      status: 'ABANDONED',
+      winnerUserId,
+      finishReason: 'ABANDONED',
+    },
+    events: [
+      {
+        type: 'MatchFinished',
+        winnerUserId,
+        scores: { ...state.scores },
+        reason: 'ABANDONED',
+        ruleSetVersion: state.ruleSetVersion,
+      },
+    ],
+  };
 }

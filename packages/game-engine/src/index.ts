@@ -29,7 +29,7 @@ export type {
   PublicTrickView,
   Seat,
 } from './projection/player-view.js';
-export { createGame } from './rules/deal.js';
+export { createGame, dealNextHand } from './rules/deal.js';
 export type { GameCommand, LegalCommand } from './state/commands.js';
 export {
   createDomainError,
@@ -62,4 +62,4 @@ export {
   type UserId,
 } from './state/game-state.js';
 export type { CommandResult, CreateGameResult } from './state/results.js';
-export { applyCommand } from './state/transitions.js';
+export { applyCommand, forfeitMatch } from './state/transitions.js';

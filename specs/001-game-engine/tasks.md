@@ -1,6 +1,6 @@
 # TASKS-001 — Backlog del motor de Truco
 
-**Estado:** `T000`–`T012` completadas; `T013+` pendientes de autorización. Las casillas marcadas corresponden únicamente a trabajo verificado.
+**Estado:** `T000`–`T013` completadas; `T014+` pendientes de autorización. Las casillas marcadas corresponden únicamente a trabajo verificado.
 
 ## Definición de reglas y preparación
 
@@ -23,7 +23,7 @@
 - [x] **T010 (P0):** implementar Truco/Retruco/Vale cuatro y propiedad de «el quiero» (`trucoRaiseOwnerUserId`). **Prueba:** escaladas en turno y en respuesta directa, rechazos 1/2/3, cierre con 2/3/4, rechazo de auto-subida (`packages/game-engine/src/tests/truco.test.ts`, `pnpm test`, `pnpm typecheck`, `pnpm lint`).
 - [x] **T011 (P0):** implementar suspensión/reanudación por «Envido está primero» según DR-01 y DR-03. **Prueba:** Truco pendiente → Envido → respuesta → retoma Truco (o corta en 15 si Envido define la partida) (`packages/game-engine/src/tests/truco.test.ts`, `pnpm test`, `pnpm typecheck`, `pnpm lint`).
 - [x] **T012 (P0):** implementar `FOLD_HAND` según DR-04 (solo en `AWAITING_ACTION` y turno propio, sin cantos pendientes, adjudica valor de Truco vigente). **Prueba:** aceptado sin cantos y con Truco aceptado; rechazado ante cantos pendientes o fuera de turno (`packages/game-engine/src/tests/truco.test.ts`, `pnpm test`, `pnpm typecheck`, `pnpm lint`).
-- [ ] **T013 (P0):** implementar puntajes, corte inmediato en 15 (DR-03), `dealNextHand(state, shuffledDeck)` con alternancia de mano/repartidor y `forfeitMatch(state, forfeitingUserId)` (DR-05). **Prueba:** partido 14–x, corte inmediato por Envido o baza, cambio de mano, abandono auditable y único `MatchFinished`.
+- [x] **T013 (P0):** implementar puntajes, corte inmediato en 15 (DR-03), `dealNextHand(state, shuffledDeck)` con alternancia de mano/repartidor y `forfeitMatch(state, forfeitingUserId)` (DR-05). **Prueba:** partido 14–x, corte inmediato por Envido o baza, cambio de mano, abandono auditable y único `MatchFinished` (`packages/game-engine/src/tests/deal.test.ts`, `pnpm test`, `pnpm typecheck`, `pnpm lint`).
 
 ## Comandos legales, proyección y calidad
 
