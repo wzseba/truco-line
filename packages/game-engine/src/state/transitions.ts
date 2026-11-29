@@ -1,5 +1,6 @@
 import { callEnvido, respondToEnvido } from '../rules/envido.js';
 import { playCard } from '../rules/tricks.js';
+import { callTruco, respondToTruco } from '../rules/truco.js';
 import type { GameCommand } from './commands.js';
 import { createDomainError } from './errors.js';
 import type { GameState, UserId } from './game-state.js';
@@ -45,10 +46,17 @@ export function applyCommand(
     case 'CALL_REAL_ENVIDO':
     case 'CALL_FALTA_ENVIDO':
       return callEnvido(state, actorUserId, command.type);
+    case 'CALL_TRUCO':
+    case 'CALL_RETRUCO':
+    case 'CALL_VALE_CUATRO':
+      return callTruco(state, actorUserId, command.type);
     case 'ACCEPT':
     case 'DECLINE':
       if (state.currentHand.phase === 'PENDING_ENVIDO_RESPONSE') {
         return respondToEnvido(state, actorUserId, command.type);
+      }
+      if (state.currentHand.phase === 'PENDING_TRUCO_RESPONSE') {
+        return respondToTruco(state, actorUserId, command.type);
       }
       return {
         ok: false,
@@ -57,9 +65,6 @@ export function applyCommand(
           `No hay un desafío pendiente para responder '${command.type}' en la fase actual (${state.currentHand.phase}).`,
         ),
       };
-    case 'CALL_TRUCO':
-    case 'CALL_RETRUCO':
-    case 'CALL_VALE_CUATRO':
     case 'FOLD_HAND':
       return {
         ok: false,
