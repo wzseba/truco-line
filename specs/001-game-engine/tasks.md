@@ -1,6 +1,6 @@
 # TASKS-001 — Backlog del motor de Truco
 
-**Estado:** `T000`–`T014` completadas; `T015+` pendientes de autorización. Las casillas marcadas corresponden únicamente a trabajo verificado.
+**Estado:** `T000`–`T015` completadas; `T016+` pendientes de autorización. Las casillas marcadas corresponden únicamente a trabajo verificado.
 
 ## Definición de reglas y preparación
 
@@ -28,7 +28,7 @@
 ## Comandos legales, proyección y calidad
 
 - [x] **T014 (P0):** implementar `getLegalCommands(state, actorUserId)` y probar consistencia estricta con `applyCommand`. **Prueba:** en todas las fases y roles, todo comando legal retorna `ok: true` y todo ilegal retorna `ok: false` (`packages/game-engine/src/tests/legal-commands.test.ts`, `pnpm test`, `pnpm typecheck`, `pnpm lint`).
-- [ ] **T015 (P0):** implementar `projectPlayerView(state, viewerUserId)` (`AC-009`). **Prueba:** expone solo `ownCards`, mesa pública, `legalCommands` y puntajes; nunca filtra cartas del rival ni estado privado.
+- [x] **T015 (P0):** implementar `projectPlayerView(state, viewerUserId)` (`AC-009`). **Prueba:** expone solo `ownCards`, mesa pública, `legalCommands` y puntajes; nunca filtra cartas del rival ni estado privado (`packages/game-engine/src/tests/projection.test.ts`, `pnpm test`, `pnpm typecheck`, `pnpm lint`).
 - [ ] **T016 (P0):** tests de estado inmutable, determinismo, serializabilidad JSON y acciones ilegales. **Prueba:** `deepFreeze`, misma entrada → misma salida, comandos inválidos no mutan estado ni emiten eventos.
 - [ ] **T017 (P0):** tests de secuencias completas de partidas multi-mano sin UI (`match-flow.test.ts`). **Prueba:** al menos 3 escenarios representativos hasta 15 puntos + escenario de abandono.
 - [ ] **T018 (P0):** publicar exports del paquete, verificar reglas Biome y tests de pureza, y ejecutar `test`, `lint`, `typecheck`. **Verificación:** evidencias de ejecución real de todos los comandos.

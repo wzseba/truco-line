@@ -21,13 +21,14 @@ export {
   SUITS,
   type Suit,
 } from './cards/types.js';
-export type {
-  PlayerGameView,
-  PublicPendingChallenge,
-  PublicPlayedCard,
-  PublicSuspendedTrucoChallenge,
-  PublicTrickView,
-  Seat,
+export {
+  type PlayerGameView,
+  type PublicPendingChallenge,
+  type PublicPlayedCard,
+  type PublicSuspendedTrucoChallenge,
+  type PublicTrickView,
+  projectPlayerView,
+  type Seat,
 } from './projection/player-view.js';
 export { createGame, dealNextHand } from './rules/deal.js';
 export type { GameCommand, LegalCommand } from './state/commands.js';
