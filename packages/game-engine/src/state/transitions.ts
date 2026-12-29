@@ -67,6 +67,11 @@ export function applyCommand(
       };
     case 'FOLD_HAND':
       return foldHand(state, actorUserId);
+    default:
+      return {
+        ok: false,
+        error: createDomainError('ILLEGAL_ACTION', 'El tipo de comando recibido es inválido.'),
+      };
   }
 }
 
