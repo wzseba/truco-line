@@ -4,7 +4,7 @@
 
 ## Base
 
-- [ ] **T201 (P0):** preparar `apps/api` con Express, TypeScript, Zod, error handler y `/health`. **Verificación:** tests HTTP.
+- [x] **T201 (P0):** preparar `apps/api` con Express, TypeScript, Zod, error handler y `/health`. **Verificación:** tests HTTP (`apps/api/src/tests/health.test.ts`, `pnpm test`, `pnpm lint`, `pnpm typecheck`).
 - [ ] **T202 (P0):** definir Prisma schema y migraciones para usuarios, salas, participantes, partidas y relaciones. **Verificación:** aplicar migraciones en base limpia.
 - [ ] **T203 (P0):** implementar registro/login/logout y sesión segura. **Verificación:** contraseñas protegidas; auth tests; cookies con flags apropiados y CSRF.
 
