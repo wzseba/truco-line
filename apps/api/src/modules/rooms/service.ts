@@ -1,8 +1,13 @@
 import { Prisma } from '@prisma/client';
 import { AppError } from '../../middleware/error-handler.js';
-import { generateJoinCode, hashJoinCode } from './join-code.js';
+import {
+  generateJoinCode,
+  hashJoinCode,
+  isValidNormalizedJoinCode,
+  normalizeJoinCode,
+} from './join-code.js';
 import { RoomLimitReachedError, type RoomRepository, toPublicRoomView } from './repository.js';
-import type { CreateRoomResponseDto } from './schemas.js';
+import type { CreateRoomResponseDto, RoomEnvelopeResponseDto } from './schemas.js';
 
 const MAX_JOIN_CODE_RETRIES = 3;
 
@@ -73,5 +78,38 @@ export class RoomService {
     }
 
     throw new AppError(500, 'INTERNAL_ERROR', 'No se pudo generar un código de sala único.');
+  }
+
+  async joinRoom(actorUserId: string, rawJoinCode: string): Promise<RoomEnvelopeResponseDto> {
+    const normalized = normalizeJoinCode(rawJoinCode);
+    if (!isValidNormalizedJoinCode(normalized)) {
+      throw new AppError(400, 'INVALID_INVITE', 'Invitación inválida o inexistente.');
+    }
+
+    const joinCodeHash = hashJoinCode(this.joinCodeSecret, normalized);
+    const result = await this.repository.joinRoomByCodeHash({
+      userId: actorUserId,
+      joinCodeHash,
+      now: this.now(),
+    });
+
+    if (!result.ok) {
+      switch (result.reason) {
+        case 'INVALID_INVITE':
+          throw new AppError(404, 'INVALID_INVITE', 'Invitación inválida o inexistente.');
+        case 'ROOM_EXPIRED':
+          throw new AppError(410, 'ROOM_EXPIRED', 'La sala ha expirado.');
+        case 'ROOM_NOT_OPEN':
+          throw new AppError(409, 'ROOM_NOT_OPEN', 'La sala no está disponible para unirse.');
+        case 'ALREADY_MEMBER':
+          throw new AppError(409, 'ALREADY_MEMBER', 'Ya sos participante de esta sala.');
+        case 'ROOM_FULL':
+          throw new AppError(409, 'ROOM_FULL', 'La sala ya está completa.');
+      }
+    }
+
+    return {
+      room: toPublicRoomView(result.room),
+    };
   }
 }

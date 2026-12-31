@@ -63,6 +63,24 @@ export type CreateRoomWithHostInput = {
   readonly now: Date;
 };
 
+export type JoinRoomByCodeHashInput = {
+  readonly userId: string;
+  readonly joinCodeHash: string;
+  readonly now: Date;
+};
+
+export type JoinRoomByCodeHashResult =
+  | { readonly ok: true; readonly room: RoomWithParticipantsRecord }
+  | {
+      readonly ok: false;
+      readonly reason:
+        | 'INVALID_INVITE'
+        | 'ROOM_EXPIRED'
+        | 'ROOM_NOT_OPEN'
+        | 'ALREADY_MEMBER'
+        | 'ROOM_FULL';
+    };
+
 export class RoomRepository {
   private readonly prisma: PrismaClient;
 
@@ -150,6 +168,113 @@ export class RoomRepository {
           },
         },
       });
+    });
+  }
+
+  async joinRoomByCodeHash(input: JoinRoomByCodeHashInput): Promise<JoinRoomByCodeHashResult> {
+    return this.prisma.$transaction(async (tx) => {
+      // Bloquea la fila de la sala para serializar carreras al último asiento.
+      const lockedRows = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM rooms WHERE join_code_hash = ${input.joinCodeHash} FOR UPDATE
+      `;
+
+      const locked = lockedRows[0];
+      if (!locked) {
+        return { ok: false, reason: 'INVALID_INVITE' };
+      }
+
+      const room = await tx.room.findUnique({
+        where: { id: locked.id },
+        select: {
+          id: true,
+          hostUserId: true,
+          status: true,
+          activeMatchId: true,
+          createdAt: true,
+          expiresAt: true,
+          participants: {
+            where: { leftAt: null },
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  displayName: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      if (!room) {
+        return { ok: false, reason: 'INVALID_INVITE' };
+      }
+
+      if ((room.status === 'OPEN' || room.status === 'READY') && room.expiresAt <= input.now) {
+        await tx.room.update({
+          where: { id: room.id },
+          data: { status: 'CANCELED' },
+        });
+        await tx.roomParticipant.updateMany({
+          where: { roomId: room.id, leftAt: null },
+          data: { leftAt: input.now, ready: false },
+        });
+        return { ok: false, reason: 'ROOM_EXPIRED' };
+      }
+
+      const alreadyMember = room.participants.some((p) => p.userId === input.userId);
+      if (alreadyMember) {
+        return { ok: false, reason: 'ALREADY_MEMBER' };
+      }
+
+      if (room.status !== 'OPEN' && room.status !== 'READY') {
+        return { ok: false, reason: 'ROOM_NOT_OPEN' };
+      }
+
+      if (room.participants.length >= 2) {
+        return { ok: false, reason: 'ROOM_FULL' };
+      }
+
+      if (room.status !== 'OPEN') {
+        return { ok: false, reason: 'ROOM_NOT_OPEN' };
+      }
+
+      const occupiedSeats = new Set(room.participants.map((p) => p.seat));
+      const seat = occupiedSeats.has(0) ? 1 : 0;
+
+      await tx.roomParticipant.create({
+        data: {
+          roomId: room.id,
+          userId: input.userId,
+          seat,
+          ready: false,
+        },
+      });
+
+      const updatedRoom = await tx.room.findUniqueOrThrow({
+        where: { id: room.id },
+        select: {
+          id: true,
+          hostUserId: true,
+          status: true,
+          activeMatchId: true,
+          createdAt: true,
+          expiresAt: true,
+          participants: {
+            where: { leftAt: null },
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  displayName: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      return { ok: true, room: updatedRoom };
     });
   }
 }

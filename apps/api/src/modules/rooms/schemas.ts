@@ -1,4 +1,15 @@
 import type { RoomStatus } from '@prisma/client';
+import { z } from 'zod';
+
+export const JoinRoomRequestSchema = z.object({
+  joinCode: z
+    .string()
+    .trim()
+    .min(1, 'Código de invitación requerido.')
+    .max(32, 'Código de invitación inválido.'),
+});
+
+export type JoinRoomRequest = z.infer<typeof JoinRoomRequestSchema>;
 
 export type RoomParticipantViewDto = {
   readonly userId: string;
@@ -21,5 +32,9 @@ export type PublicRoomViewDto = {
 export type CreateRoomResponseDto = {
   readonly roomId: string;
   readonly joinCode: string;
+  readonly room: PublicRoomViewDto;
+};
+
+export type RoomEnvelopeResponseDto = {
   readonly room: PublicRoomViewDto;
 };

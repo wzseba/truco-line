@@ -34,6 +34,7 @@ export type RateLimitConfig = {
   readonly loginMaxRequests?: number;
   readonly roomWindowMs?: number;
   readonly roomCreateMaxRequests?: number;
+  readonly roomJoinMaxRequests?: number;
 };
 
 export type CreateAppOptions = {
@@ -110,10 +111,16 @@ export function createApp(options: CreateAppOptions = {}): Express {
       ...(options.now ? { now: options.now } : {}),
     });
     const roomController = new RoomController(roomService);
+    const roomWindowMs = options.rateLimits?.roomWindowMs ?? 60_000;
     const roomCreateRateLimiter = createRateLimiter({
-      windowMs: options.rateLimits?.roomWindowMs ?? 60_000,
+      windowMs: roomWindowMs,
       maxRequests: options.rateLimits?.roomCreateMaxRequests ?? 15,
       keyPrefix: 'rooms_create',
+    });
+    const roomJoinRateLimiter = createRateLimiter({
+      windowMs: roomWindowMs,
+      maxRequests: options.rateLimits?.roomJoinMaxRequests ?? 20,
+      keyPrefix: 'rooms_join',
     });
 
     app.use(
@@ -123,6 +130,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
         authMiddleware,
         csrfMiddleware,
         createRateLimiter: roomCreateRateLimiter,
+        joinRateLimiter: roomJoinRateLimiter,
       }),
     );
   }
