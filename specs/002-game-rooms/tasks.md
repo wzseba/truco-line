@@ -10,7 +10,7 @@
 
 ## Salas
 
-- [ ] **T204 (P0):** implementar creación de sala con código aleatorio, expiración y límite por usuario. **Verificación:** creación autenticada y código no secuencial.
+- [x] **T204 (P0):** implementar creación de sala con código aleatorio, expiración y límite por usuario. **Verificación:** creación autenticada y código no secuencial (`apps/api/src/modules/rooms/`, `apps/api/src/tests/rooms.create.test.ts`, `pnpm test`, `pnpm lint`, `pnpm typecheck`).
 - [ ] **T205 (P0):** implementar unión privada y ocupación atómica de 2 asientos. **Verificación:** tercero rechazado; carrera al último asiento resuelta.
 - [ ] **T206 (P0):** implementar cambio de `ready` por usuario autorizado. **Verificación:** no miembro recibe `FORBIDDEN`.
 - [ ] **T207 (P0):** implementar inicio transaccional único e idempotente. **Verificación:** doble `start` da un solo Match.

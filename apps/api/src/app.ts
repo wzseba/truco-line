@@ -12,6 +12,10 @@ import { createRateLimiter } from './middleware/rate-limit.js';
 import { SessionRepository } from './modules/auth/repository.js';
 import { createAuthRouter } from './modules/auth/routes.js';
 import { AuthService } from './modules/auth/service.js';
+import { RoomController } from './modules/rooms/controller.js';
+import { RoomRepository } from './modules/rooms/repository.js';
+import { createRoomsRouter } from './modules/rooms/routes.js';
+import { RoomService } from './modules/rooms/service.js';
 import { UserRepository } from './modules/users/repository.js';
 import { UserService } from './modules/users/service.js';
 
@@ -28,6 +32,8 @@ export type RateLimitConfig = {
   readonly authWindowMs?: number;
   readonly registerMaxRequests?: number;
   readonly loginMaxRequests?: number;
+  readonly roomWindowMs?: number;
+  readonly roomCreateMaxRequests?: number;
 };
 
 export type CreateAppOptions = {
@@ -93,6 +99,30 @@ export function createApp(options: CreateAppOptions = {}): Express {
           secure: env.COOKIE_SECURE,
           ttlMs: env.SESSION_TTL_MS,
         },
+      }),
+    );
+
+    const roomRepository = new RoomRepository(options.prisma);
+    const roomService = new RoomService(roomRepository, {
+      joinCodeSecret: env.JOIN_CODE_SECRET,
+      roomTtlMs: env.ROOM_TTL_MS,
+      maxActiveRoomsPerUser: env.MAX_ACTIVE_ROOMS_PER_USER,
+      ...(options.now ? { now: options.now } : {}),
+    });
+    const roomController = new RoomController(roomService);
+    const roomCreateRateLimiter = createRateLimiter({
+      windowMs: options.rateLimits?.roomWindowMs ?? 60_000,
+      maxRequests: options.rateLimits?.roomCreateMaxRequests ?? 15,
+      keyPrefix: 'rooms_create',
+    });
+
+    app.use(
+      '/v1/rooms',
+      createRoomsRouter({
+        controller: roomController,
+        authMiddleware,
+        csrfMiddleware,
+        createRateLimiter: roomCreateRateLimiter,
       }),
     );
   }

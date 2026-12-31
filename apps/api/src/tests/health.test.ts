@@ -131,6 +131,7 @@ describe('T201 — Base HTTP de apps/api', () => {
         PORT: '8080',
         CORS_ORIGIN: 'https://truco.example.com',
         SESSION_SECRET: 'prod-secret-key-with-at-least-32-characters',
+        JOIN_CODE_SECRET: 'prod-join-secret-with-at-least-32-characters',
       }),
     ).toMatchObject({
       NODE_ENV: 'production',
@@ -140,6 +141,12 @@ describe('T201 — Base HTTP de apps/api', () => {
     });
 
     expect(() => parseEnv({ NODE_ENV: 'production' })).toThrow();
+    expect(() =>
+      parseEnv({
+        NODE_ENV: 'production',
+        SESSION_SECRET: 'prod-secret-key-with-at-least-32-characters',
+      }),
+    ).toThrow();
     expect(() => parseEnv({ PORT: '99999' })).toThrow();
   });
 });

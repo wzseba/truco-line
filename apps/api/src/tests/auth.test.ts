@@ -209,6 +209,7 @@ describeWithDb('T203 — Registro, login, logout, sesiones, cookies y CSRF', () 
     const prodEnv = parseEnv({
       NODE_ENV: 'production',
       SESSION_SECRET: 'production-session-secret-with-32-chars',
+      JOIN_CODE_SECRET: 'production-join-code-secret-with-32-chars',
       COOKIE_SECURE: 'true',
     });
 
