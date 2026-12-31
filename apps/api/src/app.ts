@@ -1,10 +1,19 @@
+import type { PrismaClient } from '@prisma/client';
 import express, { type Express } from 'express';
 import { z } from 'zod';
+import { type ApiEnv, parseEnv } from './config/env.js';
+import { createAuthMiddleware, createCsrfMiddleware } from './middleware/auth.js';
 import {
   correlationIdMiddleware,
   errorHandler,
   notFoundHandler,
 } from './middleware/error-handler.js';
+import { createRateLimiter } from './middleware/rate-limit.js';
+import { SessionRepository } from './modules/auth/repository.js';
+import { createAuthRouter } from './modules/auth/routes.js';
+import { AuthService } from './modules/auth/service.js';
+import { UserRepository } from './modules/users/repository.js';
+import { UserService } from './modules/users/service.js';
 
 export const HealthResponseSchema = z.object({
   ok: z.literal(true),
@@ -15,12 +24,23 @@ export const HealthResponseSchema = z.object({
 
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
+export type RateLimitConfig = {
+  readonly authWindowMs?: number;
+  readonly registerMaxRequests?: number;
+  readonly loginMaxRequests?: number;
+};
+
 export type CreateAppOptions = {
+  readonly prisma?: PrismaClient;
+  readonly env?: ApiEnv;
+  readonly now?: () => Date;
+  readonly rateLimits?: RateLimitConfig;
   readonly registerRoutes?: (app: Express) => void;
 };
 
 export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
+  const env = options.env ?? parseEnv({});
 
   app.disable('x-powered-by');
   app.use(correlationIdMiddleware);
@@ -35,6 +55,47 @@ export function createApp(options: CreateAppOptions = {}): Express {
     };
     res.status(200).json(payload);
   });
+
+  if (options.prisma) {
+    const userRepository = new UserRepository(options.prisma);
+    const userService = new UserService(userRepository);
+    const sessionRepository = new SessionRepository(options.prisma);
+    const authService = new AuthService(userService, sessionRepository, {
+      sessionSecret: env.SESSION_SECRET,
+      sessionTtlMs: env.SESSION_TTL_MS,
+      ...(options.now ? { now: options.now } : {}),
+    });
+
+    const authMiddleware = createAuthMiddleware(authService);
+    const csrfMiddleware = createCsrfMiddleware(env.CORS_ORIGIN);
+
+    const authWindowMs = options.rateLimits?.authWindowMs ?? 60_000;
+    const registerRateLimiter = createRateLimiter({
+      windowMs: authWindowMs,
+      maxRequests: options.rateLimits?.registerMaxRequests ?? 20,
+      keyPrefix: 'auth_register',
+    });
+    const loginRateLimiter = createRateLimiter({
+      windowMs: authWindowMs,
+      maxRequests: options.rateLimits?.loginMaxRequests ?? 30,
+      keyPrefix: 'auth_login',
+    });
+
+    app.use(
+      '/v1/auth',
+      createAuthRouter({
+        authService,
+        authMiddleware,
+        csrfMiddleware,
+        registerRateLimiter,
+        loginRateLimiter,
+        cookiePolicy: {
+          secure: env.COOKIE_SECURE,
+          ttlMs: env.SESSION_TTL_MS,
+        },
+      }),
+    );
+  }
 
   if (options.registerRoutes) {
     options.registerRoutes(app);

@@ -5,8 +5,8 @@
 ## Base
 
 - [x] **T201 (P0):** preparar `apps/api` con Express, TypeScript, Zod, error handler y `/health`. **Verificación:** tests HTTP (`apps/api/src/tests/health.test.ts`, `pnpm test`, `pnpm lint`, `pnpm typecheck`).
-- [ ] **T202 (P0):** definir Prisma schema y migraciones para usuarios, salas, participantes, partidas y relaciones. **Verificación:** aplicar migraciones en base limpia.
-- [ ] **T203 (P0):** implementar registro/login/logout y sesión segura. **Verificación:** contraseñas protegidas; auth tests; cookies con flags apropiados y CSRF.
+- [x] **T202 (P0):** definir Prisma schema y migraciones para usuarios, salas, participantes, partidas y relaciones. **Verificación:** aplicar migraciones en base limpia (`apps/api/src/database/schema.prisma`, `apps/api/src/database/migrations/20261231020011_init_rooms_and_matches/migration.sql`, `apps/api/src/tests/database-schema.test.ts`, `prisma:migrate:deploy`, `pnpm test`, `pnpm lint`, `pnpm typecheck`).
+- [x] **T203 (P0):** implementar registro/login/logout y sesión segura. **Verificación:** contraseñas protegidas; auth tests; cookies con flags apropiados y CSRF (`apps/api/src/modules/auth/`, `apps/api/src/modules/users/`, `apps/api/src/middleware/{auth,rate-limit}.ts`, `apps/api/src/tests/auth.test.ts`, `pnpm test`, `pnpm lint`, `pnpm typecheck`).
 
 ## Salas
 

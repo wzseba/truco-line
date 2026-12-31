@@ -117,10 +117,12 @@ describe('T201 — Base HTTP de apps/api', () => {
   });
 
   it('valida variables de entorno con Zod', () => {
-    expect(parseEnv({})).toEqual({
+    expect(parseEnv({})).toMatchObject({
       NODE_ENV: 'development',
       PORT: 3001,
       CORS_ORIGIN: 'http://localhost:5173',
+      COOKIE_SECURE: false,
+      SESSION_TTL_MS: 604800000,
     });
 
     expect(
@@ -128,13 +130,16 @@ describe('T201 — Base HTTP de apps/api', () => {
         NODE_ENV: 'production',
         PORT: '8080',
         CORS_ORIGIN: 'https://truco.example.com',
+        SESSION_SECRET: 'prod-secret-key-with-at-least-32-characters',
       }),
-    ).toEqual({
+    ).toMatchObject({
       NODE_ENV: 'production',
       PORT: 8080,
       CORS_ORIGIN: 'https://truco.example.com',
+      COOKIE_SECURE: true,
     });
 
+    expect(() => parseEnv({ NODE_ENV: 'production' })).toThrow();
     expect(() => parseEnv({ PORT: '99999' })).toThrow();
   });
 });

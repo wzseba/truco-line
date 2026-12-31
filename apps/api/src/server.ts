@@ -1,8 +1,11 @@
 import { createApp } from './app.js';
-import { loadEnv } from './config/env.js';
+import { loadEnv, requireDatabaseUrl } from './config/env.js';
+import { disconnectPrisma, getPrismaClient } from './database/prisma-client.js';
 
 const env = loadEnv();
-const app = createApp();
+requireDatabaseUrl(env);
+const prisma = getPrismaClient();
+const app = createApp({ prisma, env });
 
 const server = app.listen(env.PORT, () => {
   console.log(
@@ -24,7 +27,9 @@ function shutdown(signal: string): void {
     }),
   );
   server.close(() => {
-    process.exit(0);
+    void disconnectPrisma().finally(() => {
+      process.exit(0);
+    });
   });
 }
 
