@@ -4,4 +4,7 @@ packages:
 minimumReleaseAgeExclude:
   - tsx@4.23.18
 allowBuilds:
+  "@prisma/client": true
+  "@prisma/engines": true
   esbuild: true
+  prisma: true

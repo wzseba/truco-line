@@ -1,0 +1,152 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum RoomStatus {
+  OPEN
+  READY
+  IN_GAME
+  FINISHED
+  CANCELED
+  CLOSED
+}
+
+enum MatchStatus {
+  CREATED
+  ACTIVE
+  FINISHED
+  ABANDONED
+  CANCELED
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  username     String     @unique @db.VarChar(24)
+  displayName  String     @map("display_name") @db.VarChar(32)
+  email        String?    @unique @db.VarChar(254)
+  passwordHash String     @map("password_hash")
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  sessions          Session[]
+  hostedRooms       Room[]             @relation("HostedRooms")
+  roomParticipants  RoomParticipant[]
+  wonMatches        Match[]            @relation("WonMatches")
+  matchParticipants MatchParticipant[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(64)
+  csrfToken String    @map("csrf_token") @db.VarChar(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Room {
+  id            String     @id @default(uuid()) @db.Uuid
+  hostUserId    String     @map("host_user_id") @db.Uuid
+  joinCodeHash  String     @unique @map("join_code_hash") @db.VarChar(64)
+  status        RoomStatus @default(OPEN)
+  activeMatchId String?    @unique @map("active_match_id") @db.Uuid
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt     DateTime   @map("expires_at") @db.Timestamptz(6)
+
+  host          User                   @relation("HostedRooms", fields: [hostUserId], references: [id], onDelete: Restrict)
+  activeMatch   Match?                 @relation("ActiveRoomMatch", fields: [activeMatchId], references: [id], onDelete: SetNull)
+  participants  RoomParticipant[]
+  matches       Match[]                @relation("RoomMatches")
+  startRequests RoomStartIdempotency[]
+
+  @@index([hostUserId, status])
+  @@index([status, expiresAt])
+  @@map("rooms")
+}
+
+model RoomParticipant {
+  id       String    @id @default(uuid()) @db.Uuid
+  roomId   String    @map("room_id") @db.Uuid
+  userId   String    @map("user_id") @db.Uuid
+  seat     Int
+  ready    Boolean   @default(false)
+  joinedAt DateTime  @default(now()) @map("joined_at") @db.Timestamptz(6)
+  leftAt   DateTime? @map("left_at") @db.Timestamptz(6)
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, leftAt])
+  @@index([roomId, leftAt])
+  @@map("room_participants")
+}
+
+model RoomStartIdempotency {
+  id             String   @id @default(uuid()) @db.Uuid
+  roomId         String   @map("room_id") @db.Uuid
+  idempotencyKey String   @map("idempotency_key") @db.VarChar(128)
+  matchId        String   @map("match_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  room  Room  @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, idempotencyKey])
+  @@map("room_start_idempotency")
+}
+
+model Match {
+  id             String      @id @default(uuid()) @db.Uuid
+  roomId         String      @map("room_id") @db.Uuid
+  ruleSetVersion String      @map("rule_set_version") @db.VarChar(48)
+  status         MatchStatus @default(ACTIVE)
+  version        Int         @default(1)
+  winnerUserId   String?     @map("winner_user_id") @db.Uuid
+  startedAt      DateTime    @default(now()) @map("started_at") @db.Timestamptz(6)
+  endedAt        DateTime?   @map("ended_at") @db.Timestamptz(6)
+
+  room             Room                   @relation("RoomMatches", fields: [roomId], references: [id], onDelete: Restrict)
+  activeForRoom    Room?                  @relation("ActiveRoomMatch")
+  winner           User?                  @relation("WonMatches", fields: [winnerUserId], references: [id], onDelete: SetNull)
+  participants     MatchParticipant[]
+  startIdempotency RoomStartIdempotency[]
+
+  @@index([roomId, status])
+  @@index([status, endedAt])
+  @@map("matches")
+}
+
+model MatchParticipant {
+  id         String @id @default(uuid()) @db.Uuid
+  matchId    String @map("match_id") @db.Uuid
+  userId     String @map("user_id") @db.Uuid
+  seat       Int
+  finalScore Int    @default(0) @map("final_score")
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([matchId, userId])
+  @@unique([matchId, seat])
+  @@index([userId])
+  @@map("match_participants")
+}

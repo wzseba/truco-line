@@ -3,15 +3,23 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "prisma": {
+    "schema": "src/database/schema.prisma"
+  },
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "start": "node --experimental-strip-types src/server.ts",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "dev": "node --env-file-if-exists=../../.env --import tsx src/server.ts",
+    "start": "node --env-file-if-exists=../../.env --experimental-strip-types src/server.ts",
+    "test": "node --env-file-if-exists=../../.env ./node_modules/vitest/vitest.mjs run",
+    "test:watch": "node --env-file-if-exists=../../.env ./node_modules/vitest/vitest.mjs",
     "lint": "biome check .",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "prisma:generate": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js generate",
+    "prisma:migrate:dev": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js migrate dev",
+    "prisma:migrate:deploy": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js migrate deploy",
+    "prisma:migrate:status": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js migrate status"
   },
   "dependencies": {
+    "@prisma/client": "^6.19.3",
     "express": "^5.3.0",
     "zod": "^4.6.7"
   },
@@ -19,6 +27,7 @@
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.7",
     "@types/supertest": "^7.2.1",
+    "prisma": "^6.19.3",
     "supertest": "^7.3.2",
     "tsx": "^4.23.18",
     "vitest": "^5.1.1"
